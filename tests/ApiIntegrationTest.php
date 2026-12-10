@@ -1008,7 +1008,7 @@ final class ApiIntegrationTest extends TestCase
     $this->event(2, 'Visible report appointment', 'admin');
     $this->event(3, 'Private report appointment', 'admin', 'R');
     $today = gmdate('Ymd');
-    self::sql('UPDATE webcal_entry SET cal_date = ? WHERE cal_id IN (2, 3)', [gmdate('Ymd', strtotime('tomorrow UTC'))]);
+    self::sql('UPDATE webcal_entry SET cal_date = ? WHERE cal_id IN (1, 2, 3)', [gmdate('Ymd', strtotime('tomorrow UTC'))]);
     self::sql("UPDATE webcal_entry SET cal_description = 'Visible report description' WHERE cal_id = 2");
     self::sql("INSERT INTO webcal_report (cal_login, cal_report_id, cal_is_global, cal_report_type,
       cal_include_header, cal_report_name, cal_time_range, cal_user, cal_update_date)
@@ -1018,6 +1018,7 @@ final class ApiIntegrationTest extends TestCase
     $path = '/report.php?report_id=1&user=' . ($savedCalendar ? 'alice' : 'admin');
     self::sql("UPDATE webcal_config SET cal_value = 'Y' WHERE cal_setting = 'UAC_ENABLED'");
     $reportsEnabled = self::$db->query("SELECT cal_value FROM webcal_config WHERE cal_setting = 'REPORTS_ENABLED'")->fetchColumn();
+    $allowViewOther = self::$db->query("SELECT cal_value FROM webcal_config WHERE cal_setting = 'ALLOW_VIEW_OTHER'")->fetchColumn();
     self::sql("UPDATE webcal_config SET cal_value = 'Y' WHERE cal_setting = 'REPORTS_ENABLED'");
     try {
       foreach ([[0, 'N'], [1, 'Y'], [1, 'N'], [65, 'N']] as [$mask, $timeOnly]) {
@@ -1034,9 +1035,18 @@ final class ApiIntegrationTest extends TestCase
         }
         self::assertSame($mask === 65, str_contains($report, 'Private report appointment'));
       }
+      self::sql("UPDATE webcal_config SET cal_value = 'N' WHERE cal_setting = 'ALLOW_VIEW_OTHER'");
+      [, $report] = $this->browserRequest($path, null, $cookie);
+      self::assertFalse(str_contains($report, 'Visible report appointment'), 'Report exposed the event title with cross-calendar viewing disabled');
+      self::assertFalse(str_contains($report, 'Visible report description'), 'Report exposed the event description with cross-calendar viewing disabled');
+
+      self::sql("UPDATE webcal_report SET cal_user = 'alice' WHERE cal_report_id = 1");
+      [, $ownReport] = $this->browserRequest('/report.php?report_id=1', null, $cookie);
+      self::assertStringContainsString('Alice appointment', $ownReport);
     } finally {
       self::sql('DELETE FROM webcal_report WHERE cal_report_id = 1');
       self::sql("UPDATE webcal_config SET cal_value = ? WHERE cal_setting = 'REPORTS_ENABLED'", [$reportsEnabled]);
+      self::sql("UPDATE webcal_config SET cal_value = ? WHERE cal_setting = 'ALLOW_VIEW_OTHER'", [$allowViewOther]);
     }
   }
 

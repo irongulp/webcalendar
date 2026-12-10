@@ -62,11 +62,12 @@ function replace_site_extras_in_template ( $template, $extras ) {
 }
 
 function report_can_view_calendar ( $calendar, $type = '', $visibility = '' ): bool {
-  global $is_admin, $login;
+  global $ALLOW_VIEW_OTHER, $is_admin, $login;
 
   return $calendar === $login
     || ( $is_admin && ! access_is_enabled() )
-    || ( ! empty ( $calendar ) && ! calendar_has_time_only_access ( $calendar )
+    || ( ( $is_admin || ( $ALLOW_VIEW_OTHER ?? 'N' ) === 'Y' )
+      && ! empty ( $calendar ) && ! calendar_has_time_only_access ( $calendar )
       && calendar_grant_allows ( access_user_calendar ( 'view', $calendar, $login, $type, $visibility ) ) );
 }
 
