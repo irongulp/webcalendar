@@ -302,6 +302,7 @@ About the WebCalendar plugin for WordPress: About the WebCalendar plugin for Wor
 # Page: report.php
 #
 This event is confidential.: This event is confidential.
+This event is private.: This event is private.
 (Private): (Private)
 (cont.): (cont.)
 Approved: Approved
