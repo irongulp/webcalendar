@@ -126,11 +126,11 @@ are independent mechanisms.
 
 ### Dependency security updates
 
-The December 2026 security update locks Laravel to 12.75.0,
-`symfony/http-foundation` and `symfony/http-kernel` to 7.4.25, and
-`symfony/mailer` and `symfony/routing` to 7.4.24. It also updates the bundled
-PHPMailer to 7.4.1. These versions retain the November fixes for request-header
-handling and joined script paths. Install from the updated lock file on each API host:
+The December 2026 security updates lock Laravel to 12.77.0, Guzzle to 7.18.0,
+and Carbon to 3.15.2. The lock file also retains `symfony/http-foundation` and
+`symfony/http-kernel` at 7.4.25, `symfony/mailer` and `symfony/routing` at
+7.4.24, and the bundled PHPMailer at 7.4.1. Install from the audited lock file on
+each API host:
 
 ```sh
 composer install --no-dev --optimize-autoloader
