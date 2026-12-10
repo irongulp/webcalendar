@@ -173,6 +173,9 @@ Run these from the repository root unless specified otherwise:
   Classify development-only files in `release-files-excluded`.
 
 ## Authentication boundaries
+- A global report shares its definition. Authorize the final calendar after
+  resolving saved settings, and apply the viewer's permissions to each
+  event's source calendar before rendering.
 - Normalize legacy calendar grants with `calendar_grant_allows()`; a time-only
   flag has separate semantics. Only supported user preferences can become
   globals. Keep the allowlist aligned with Preferences and leave remember-me

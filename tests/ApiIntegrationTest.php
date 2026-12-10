@@ -1001,6 +1001,50 @@ final class ApiIntegrationTest extends TestCase
     }
   }
 
+  /** @dataProvider reportCalendars */
+  public function testReportsRespectViewerCalendarPermissions(bool $savedCalendar): void
+  {
+    $this->event(1, 'Alice appointment', 'alice');
+    $this->event(2, 'Visible report appointment', 'admin');
+    $this->event(3, 'Private report appointment', 'admin', 'R');
+    $today = gmdate('Ymd');
+    self::sql('UPDATE webcal_entry SET cal_date = ? WHERE cal_id IN (2, 3)', [gmdate('Ymd', strtotime('tomorrow UTC'))]);
+    self::sql("UPDATE webcal_entry SET cal_description = 'Visible report description' WHERE cal_id = 2");
+    self::sql("INSERT INTO webcal_report (cal_login, cal_report_id, cal_is_global, cal_report_type,
+      cal_include_header, cal_report_name, cal_time_range, cal_user, cal_update_date)
+      VALUES ('admin', 1, 'Y', 'html', 'N', 'Shared report', 50, ?, ?)",
+      [$savedCalendar ? 'admin' : null, $today]);
+    [, $cookie] = $this->browserEditForm();
+    $path = '/report.php?report_id=1&user=' . ($savedCalendar ? 'alice' : 'admin');
+    self::sql("UPDATE webcal_config SET cal_value = 'Y' WHERE cal_setting = 'UAC_ENABLED'");
+    $reportsEnabled = self::$db->query("SELECT cal_value FROM webcal_config WHERE cal_setting = 'REPORTS_ENABLED'")->fetchColumn();
+    self::sql("UPDATE webcal_config SET cal_value = 'Y' WHERE cal_setting = 'REPORTS_ENABLED'");
+    try {
+      foreach ([[0, 'N'], [1, 'Y'], [1, 'N'], [65, 'N']] as [$mask, $timeOnly]) {
+        self::sql("INSERT OR REPLACE INTO webcal_access_user
+          (cal_login, cal_other_user, cal_can_view, cal_see_time_only) VALUES ('alice', 'admin', ?, ?)",
+          [$mask, $timeOnly]);
+        [, $report] = $this->browserRequest($path, null, $cookie);
+        if ($mask > 0 && $timeOnly === 'N') {
+          self::assertStringContainsString('Visible report appointment', $report, substr(strip_tags($report), -250));
+          self::assertStringContainsString('Visible report description', $report);
+        } else {
+          self::assertFalse(str_contains($report, 'Visible report appointment'), 'Report exposed the event title');
+          self::assertFalse(str_contains($report, 'Visible report description'), 'Report exposed the event description');
+        }
+        self::assertSame($mask === 65, str_contains($report, 'Private report appointment'));
+      }
+    } finally {
+      self::sql('DELETE FROM webcal_report WHERE cal_report_id = 1');
+      self::sql("UPDATE webcal_config SET cal_value = ? WHERE cal_setting = 'REPORTS_ENABLED'", [$reportsEnabled]);
+    }
+  }
+
+  public static function reportCalendars(): array
+  {
+    return ['request-selected calendar' => [false], 'saved calendar overrides request' => [true]];
+  }
+
   public function testRemoteCalendarChangesRequireAnUnambiguousAuthorizedAction(): void
   {
     $this->event(1, 'Alice appointment', 'alice');

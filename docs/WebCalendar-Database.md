@@ -306,7 +306,7 @@
 |-------------|------|--------|------|---------|-------------|
 | cal_login | VARCHAR | 25 | N |   | creator of report |
 | **cal_report_id** | INT |   | N |   | unique id of this report |
-| cal_is_global | CHAR | 1 | N | 'N' | is this a global report (can it be accessed by other users) ('Y' or 'N') |
+| cal_is_global | CHAR | 1 | N | 'N' | Shares the report definition with other users (`Y` or `N`). The viewer's calendar permissions still apply to the selected calendar and its events. |
 | cal_report_type | VARCHAR | 20 | N |   | format of report (html, plain or csv) |
 | cal_include_header | CHAR | 1 | N | 'Y' | if cal_report_type is 'html', should the DEFAULT HTML header and trailer be included? ('Y' or 'N') |
 | cal_report_name | VARCHAR | 50 | N |   | name of the report |

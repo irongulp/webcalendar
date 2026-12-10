@@ -24,7 +24,7 @@
  * If system setting $REPORTS_ENABLED is set to anything other than 'Y',
  * then don't allow access to this page.
  * If webcal_report.cal_is_global is set to:
- *   'Y', any user can view the report.
+ *   'Y', any user can use the report definition. Calendar permissions still apply.
  *   'N', only the creator (set in webcal_report.cal_login) can view the report.
  * If webcal_report.cal_allow_nav is:
  *   'Y', then present Next and Previous links.
@@ -61,6 +61,15 @@ function replace_site_extras_in_template ( $template, $extras ) {
   return $ret;
 }
 
+function report_can_view_calendar ( $calendar, $type = '', $visibility = '' ): bool {
+  global $is_admin, $login;
+
+  return $calendar === $login
+    || ( $is_admin && ! access_is_enabled() )
+    || ( ! empty ( $calendar ) && ! calendar_has_time_only_access ( $calendar )
+      && calendar_grant_allows ( access_user_calendar ( 'view', $calendar, $login, $type, $visibility ) ) );
+}
+
 /**
  * Generates the HTML for one event for a report.
  *
@@ -70,8 +79,7 @@ function replace_site_extras_in_template ( $template, $extras ) {
  * @return string HTML for this event based on report template.
  */
 function event_to_text ( $event, $date ) {
-  global $ALLOW_HTML_DESCRIPTION, $event_template, $login, $report_id, $user,
-    $is_assistant;
+  global $ALLOW_HTML_DESCRIPTION, $event_template, $login, $report_id;
 
   $allDayStr = translate ( 'All day event' );
   $confStr = translate ( 'This event is confidential.' );
@@ -113,17 +121,10 @@ function event_to_text ( $event, $date ) {
   } else
     $id = $event->getID();
 
-  // One masked decision covering both private ('R') and confidential ('C'),
-  // honoring the UAC PRIVATE_WT / CONF_WT weights (as build_entry_label does).
-  // The owner is never masked; assistants may see confidential events.
-  $not_mine = ( ( $login != $user && strlen ( $user ) ) ||
-    ( $login != $tempLog && strlen ( $tempLog ) ) );
-  $can_access = ( access_is_enabled()
-    ? access_user_calendar ( 'view', $tempLog, '', $event->getCalType(), $tempAcc )
-    : 0 );
-  $masked = $not_mine && (
-    ( $tempAcc == 'R' && ! ( $can_access & PRIVATE_WT ) )
-    || ( $tempAcc == 'C' && empty ( $is_assistant ) && ! ( $can_access & CONF_WT ) ) );
+  // UAC filters by event visibility before rendering. Without UAC, preserve
+  // the private/confidential placeholders for other calendars.
+  $masked = ! access_is_enabled() && $tempLog !== $login
+    && ( $tempAcc === 'R' || ( $tempAcc === 'C' && ! user_is_assistant ( $login, $tempLog ) ) );
 
   $name_str = $description_str = '';
   if ( $masked ) {
@@ -203,16 +204,7 @@ function event_to_text ( $event, $date ) {
 $error = $list =/* List of reports when no id specified. */
 $u_url = '';
 
-if ( ! empty ( $user ) && $user != $login &&
-    ( ( ! empty ( $ALLOW_VIEW_OTHER ) && $ALLOW_VIEW_OTHER == 'Y' ) || $is_admin ) ) {
-  // Honor per-calendar UAC view permission, as month.php does.
-  if ( ! $is_admin && ! access_user_calendar ( 'view', $user ) )
-    $error = print_not_auth();
-  else {
-    $report_user = $user;
-    $u_url = '&amp;user=' . $user;
-  }
-}
+$report_user = $user;
 
 if ( empty ( $REPORTS_ENABLED ) || $REPORTS_ENABLED != 'Y' )
   $error = print_not_auth();
@@ -320,6 +312,13 @@ if ( empty ( $error ) && empty ( $list ) ) {
 
 if ( empty ( $report_user ) )
   $report_user = $login;
+
+if ( empty ( $error ) && empty ( $list ) ) {
+  if ( ! report_can_view_calendar ( $report_user ) )
+    $error = print_not_auth();
+  elseif ( $report_user !== $login )
+    $u_url = '&amp;user=' . rawurlencode ( $report_user );
+}
 
 // Set default templates (in case there are none in the database for this report.)
 $day_str = $printerStr = '';
@@ -463,8 +462,10 @@ if ( empty ( $error ) && empty ( $list ) ) {
       get_entries ( $dateYmd ),
       get_repeating_entries ( $report_user, $dateYmd ) );
     for ( $i = 0, $cnt = count ( $ev ); $i < $cnt; $i++ ) {
-      if ( $get_unapproved || $ev[$i]->getStatus() == 'A' )
-        $event_str .= event_to_text ( $ev[$i], $dateYmd );
+      $event = $ev[$i];
+      if ( ( $get_unapproved || $event->getStatus() == 'A' )
+        && report_can_view_calendar ( $event->getLogin(), $event->getCalType(), $event->getAccess() ) )
+        $event_str .= event_to_text ( $event, $dateYmd );
     }
 
     if ( ! empty ( $event_str ) || $report_include_empty == 'Y' || $report_time_range < 10 ) {
