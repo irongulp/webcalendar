@@ -78,6 +78,9 @@ optional, local, and ignored by Git. Keep shared instructions here; a local
 - The December 2026 audit follow-up updates only Laravel, PHPMailer and four
   Symfony runtime packages in `composer.lock`. After bumping PHPMailer, run
   `make -B _phpmailer` so Composer-free releases ship the audited source.
+- The subsequent December audit fix updates Laravel to 12.77.0, Carbon to
+  3.15.2, and Guzzle to 7.18.0 with its required promises and PSR-7 packages.
+  The PHP 8.2 platform floor and the bundled MCP SDK are unchanged.
 
 - Mobile event deletion is a transactional soft delete: it marks the sole
   accepted owner participant as deleted and logs the action. Keep `can_delete`
